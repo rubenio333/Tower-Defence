@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tower Defence – Karten-Editor</title>
+<style>
+:root{--bg:#141824;--panel:#222839;--panel2:#2c3349;--line:#4a5372;--text:#eceef6;--dim:#a6abc0;--gold:#ebc33c;--green:#3f9c5a;--red:#b94a4a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#0f121b;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0 auto 0 0;color:var(--gold);letter-spacing:.5px}
+h2{font-size:13px;margin:0 0 8px;color:var(--gold);text-transform:uppercase;letter-spacing:.8px}
+button,select,.btn{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover,.btn:hover,select:hover{background:#3a4262}
+button.primary{background:var(--green);border-color:#6fd18a;font-weight:600}
+button.primary:hover{background:#4cb06b}
+button.danger{background:#7a3535;border-color:#c26a6a}
+button.on{background:#4b5688;border-color:var(--gold)}
+button:disabled{opacity:.45;cursor:default}
+main{display:grid;grid-template-columns:272px minmax(0,1fr) 272px;gap:12px;padding:12px;align-items:start}
+@media(max-width:1150px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+label{display:block;color:var(--dim);font-size:12px;margin:8px 0 3px}
+input[type=text],input[type=number]{width:100%;font:inherit;color:var(--text);background:#151927;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+input[type=range]{width:100%}
+input[type=color]{width:46px;height:30px;padding:0;border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.row>.fixed{flex:none}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{padding:3px 9px;border-radius:14px;font-size:12px}
+.colorrow{display:flex;align-items:center;gap:10px;margin:6px 0}
+.colorrow span{flex:1;color:var(--dim)}
+.canvaswrap{background:#0b0d14;border:1px solid var(--line);border-radius:12px;padding:8px}
+canvas{display:block;width:100%;height:auto;border-radius:6px;cursor:crosshair;touch-action:none;background:#000}
+.status{margin-top:8px;min-height:20px;color:var(--dim);font-size:13px}
+.status b{color:var(--gold)}
+.warn{color:#ff9d7a}
+.palette{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pal{position:relative;aspect-ratio:1;border:1px solid var(--line);border-radius:8px;background:#151927;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:4px;overflow:hidden}
+.pal.sel{border-color:var(--gold);box-shadow:0 0 0 2px #ebc33c55}
+.pal img,.pal canvas{max-width:100%;max-height:100%;width:auto;height:auto;cursor:pointer}
+.pal small{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-size:10px;color:var(--dim);background:#0009}
+.pal .x{position:absolute;top:1px;right:1px;width:18px;height:18px;border-radius:9px;background:#000a;color:#fff;font-size:12px;line-height:16px;text-align:center}
+.hint{color:var(--dim);font-size:12px;margin:6px 0 0}
+kbd{background:#151927;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11px}
+hr{border:0;border-top:1px solid var(--line);margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚔ Tower Defence – Karten-Editor</h1>
+  <select id="examples" title="Beispielkarte laden">
+    <option value="">Beispiel laden …</option>
+    <option value="forest">Waldweg (Standard)</option>
+    <option value="twin">Zwei Tore (2 Eingänge)</option>
+    <option value="empty">Leere Karte</option>
+  </select>
+  <button id="btnImport">Importieren (.json)</button>
+  <button id="btnExport" class="primary">Karte exportieren</button>
+  <input type="file" id="fileImport" accept=".json,application/json" hidden>
+</header>
+
+<main>
+<!-- ============ links ============ -->
+<aside>
+  <div class="card">
+    <h2>Werkzeug</h2>
+    <div class="tools">
+      <button data-tool="select" class="on">☝ Auswählen <kbd>V</kbd></button>
+      <button data-tool="path">〰 Pfad <kbd>P</kbd></button>
+      <button data-tool="pond">💧 Teich <kbd>T</kbd></button>
+      <button data-tool="object">🌲 Objekt <kbd>O</kbd></button>
+    </div>
+    <p class="hint" id="toolHint"></p>
+  </div>
+
+  <div class="card">
+    <h2>Karte</h2>
+    <label for="mapName">Name (im Spiel sichtbar)</label>
+    <input type="text" id="mapName" maxlength="24">
+    <div class="row">
+      <div><label for="mapGold">Startgold</label><input type="number" id="mapGold" min="50" max="5000" step="25"></div>
+      <div><label for="mapLives">Leben</label><input type="number" id="mapLives" min="1" max="200"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Pfade / Eingänge</h2>
+    <div class="chips" id="pathChips"></div>
+    <div class="row">
+      <button id="btnNewPath">＋ Neuer Eingang</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="btnRevPath">⇄ Umkehren</button>
+      <button id="btnDelPath" class="danger">Pfad löschen</button>
+    </div>
+    <label for="pathWidth">Wegbreite: <span id="pathWidthVal"></span> px</label>
+    <input type="range" id="pathWidth" min="24" max="70" step="2">
+    <p class="hint">Jeder Pfad ist ein eigener Eingang: Der <b style="color:#7be08f">grüne</b> Punkt ist der Start (Portal), der <b style="color:#ff8f8f">rote</b> das Ziel (Burg). Gegner kommen abwechselnd aus allen Eingängen.</p>
+  </div>
+
+  <div class="card">
+    <h2>Farben</h2>
+    <div class="colorrow"><input type="color" id="colGrass"><span>Gras</span></div>
+    <div class="colorrow"><input type="color" id="colPath"><span>Weg</span></div>
+    <div class="colorrow"><input type="color" id="colWater"><span>Wasser</span></div>
+    <button id="btnColorReset">Farben zurücksetzen</button>
+  </div>
+
+  <div class="card">
+    <h2>Dekoration (zufällig)</h2>
+    <label>Bäume am Rand: <span id="dTreesV"></span></label><input type="range" id="dTrees" min="0" max="40">
+    <label>Felsen: <span id="dRocksV"></span></label><input type="range" id="dRocks" min="0" max="40">
+    <label>Büsche: <span id="dBushesV"></span></label><input type="range" id="dBushes" min="0" max="40">
+    <label>Blumen: <span id="dFlowersV"></span></label><input type="range" id="dFlowers" min="0" max="400" step="10">
+    <label>Gras-Büschel: <span id="dTuftsV"></span></label><input type="range" id="dTufts" min="0" max="900" step="20">
+    <div class="row" style="margin-top:8px">
+      <input type="number" id="seed" min="0" max="99999">
+      <button id="btnSeed" class="fixed">🎲 Zufall</button>
+    </div>
+    <p class="hint">Die Zufalls-Dekoration sieht im Spiel ähnlich, aber nicht exakt gleich aus. Alles, was du selbst platzierst, erscheint genau so.</p>
+  </div>
+</aside>
+
+<!-- ============ Mitte ============ -->
+<section>
+  <div class="canvaswrap">
+    <canvas id="cv" width="900" height="600"></canvas>
+    <div class="status" id="status"></div>
+  </div>
+  <div class="row" style="margin-top:10px;flex-wrap:wrap">
+    <label style="margin:0;display:flex;gap:6px;align-items:center;flex:none"><input type="checkbox" id="showUI" checked> Bedienfelder des Spiels anzeigen</label>
+    <label style="margin:0;display:flex;gap:6px;align-items:center;flex:none"><input type="checkbox" id="showGrid"> Raster zeigen</label>
+    <label style="margin:0;display:flex;gap:6px;align-items:center;flex:none"><input type="checkbox" id="snap" checked> Am Gitter einrasten <kbd>G</kbd></label>
+    <label style="margin:0;display:flex;gap:6px;align-items:center;flex:none">Gitter:
+      <select id="gridSize"><option value="10">10 px</option><option value="20">20 px</option><option value="25" selected>25 px</option><option value="50">50 px</option></select></label>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <h2>So geht's</h2>
+    <p class="hint" style="margin:0">1. Mit dem <b>Pfad</b>-Werkzeug auf die Karte klicken, um Wegpunkte zu setzen (Punkte lassen sich ziehen, Rechtsklick löscht). Mit „Neuer Eingang“ baust du einen zweiten, dritten … Weg.<br>
+    2. Farben, Teiche und Objekte anpassen – eigene Bilder (PNG mit Transparenz sieht am besten aus) kannst du rechts hochladen. Gib der Karte einen Namen (er erscheint im Spiel).</p>
+    <hr>
+    <h2>Karte ins Spiel bringen <!-- maps-Ordner-Anleitung --></h2>
+    <p class="hint" style="margin:0">
+    <b>1. Exportieren:</b> Klicke oben rechts auf <b>„Karte exportieren“</b>. Dein Browser speichert eine Datei <b>kartenname.json</b> (meist im Ordner <i>Downloads</i>; manche Browser fragen nach dem Speicherort).<br>
+    <b>2. Ordner „maps“ finden:</b> Das ist ein Unterordner im Spielordner – genau dort, wo auch <i>TD.py</i> liegt. Gibt es ihn noch nicht, wird er beim ersten Start des Spiels automatisch angelegt (oder lege ihn selbst an und nenne ihn genau <b>maps</b>).<br>
+    <b>3. Datei verschieben:</b> Verschiebe oder kopiere die exportierte <b>.json</b>-Datei in den Ordner <b>maps</b>. Nicht entpacken oder umbenennen – nur die Endung <b>.json</b> muss bleiben.<br>
+    <b>4. Im Spiel:</b> Hauptmenü → <b>Spiel starten</b> bzw. <b>Neues Spiel</b> → Kartenauswahl. Deine Karte erscheint dort mit dem Zusatz „eigene Karte“. Der Ordner wird jedes Mal neu eingelesen, wenn du die Kartenauswahl öffnest – das Spiel muss dafür nicht neu gestartet werden.</p>
+    <p class="hint">Gut zu wissen: Exportierst du eine Karte mit demselben Namen noch einmal, ersetzt die neue Datei die alte (gleicher Dateiname). Eigene Karten werden immer auf der Schwierigkeit „Mittel“ gespielt und haben einen eigenen Rekord. Erscheint die Karte nicht, zeigt die Kartenauswahl unten rechts „Kartendatei unbrauchbar“ – dann Karte neu exportieren.</p>
+  </div>
+</section>
+
+<!-- ============ rechts ============ -->
+<aside>
+  <div class="card">
+    <h2>Objekte</h2>
+    <div class="palette" id="palette"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="btnUpload">🖼 Bild hochladen</button>
+    </div>
+    <input type="file" id="fileImg" accept="image/*" multiple hidden>
+    <p class="hint">Wähle ein Objekt und klicke mit dem <b>Objekt</b>-Werkzeug auf die Karte. Hochgeladene Bilder werden auf max. 256 px verkleinert und in die Karte eingebettet.</p>
+  </div>
+
+  <div class="card" id="propsCard">
+    <h2>Eigenschaften</h2>
+    <div id="props"><p class="hint" style="margin:0">Nichts ausgewählt. Mit „Auswählen“ ein Objekt, einen Teich oder einen Wegpunkt anklicken.</p></div>
+  </div>
+</aside>
+</main>
+
+<script>
+'use strict';
+/* ===================================================================== Daten */
+const W = 900, H = 600;
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const bgCv = document.createElement('canvas'); bgCv.width = W; bgCv.height = H;
+const DEF_COLORS = {grass: '#428846', path: '#bea072', water: '#3770b2'};
+const DEF_DECOR = {trees: 18, rocks: 18, bushes: 16, flowers: 150, tufts: 420};
+
+function baseMap() {
+  return {name: 'Meine Karte', pathWidth: 40, paths: [], ponds: [], objects: [], images: {},
+          colors: {...DEF_COLORS}, decor: {...DEF_DECOR}, seed: 11, gold: 250, lives: 15};
+}
+function forestMap() {
+  const m = baseMap(); m.name = 'Waldweg';
+  m.paths = [[[0,100],[700,100],[700,300],[200,300],[200,500],[900,500]]];
+  m.ponds = [{x: 800, y: 425, r: 44}];
+  return m;
+}
+function twinMap() {
+  const m = baseMap(); m.name = 'Zwei Tore'; m.seed = 7;
+  m.paths = [[[0,100],[300,100],[300,300],[900,300]], [[0,500],[300,500],[300,300],[900,300]]];
+  m.ponds = [{x: 620, y: 170, r: 40}, {x: 620, y: 430, r: 40}];
+  m.colors = {grass: '#4a8a58', path: '#c4b080', water: '#3a78b8'};
+  return m;
+}
+function emptyMap() { const m = baseMap(); m.paths = [[[0,300],[900,300]]]; return m; }
+
+let M = forestMap();
+let tool = 'select', ap = 0, sel = null, palSel = 'tree', drag = null, hover = null;
+let bgDirty = true, frameQueued = false;
+const imgCache = {};
+
+/* ===================================================================== Hilfen */
+function rng(seed) { let a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const hex = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
+const toHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const rgb = (a, al) => al == null ? `rgb(${a.map(Math.round).join(',')})` : `rgba(${a.map(Math.round).join(',')},${al})`;
+const mul = (a, f) => a.map(v => v * f), add = (a, d) => a.map((v, i) => v + d[i]);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+function dseg(p, a, b) { const dx = b[0]-a[0], dy = b[1]-a[1], l = dx*dx+dy*dy; let t = l ? ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / l : 0; t = clamp(t, 0, 1); return Math.hypot(p[0]-a[0]-t*dx, p[1]-a[1]-t*dy); }
+function pathDist(p) { let d = 1e9; for (const P of M.paths) for (let i = 0; i < P.length - 1; i++) d = Math.min(d, dseg(p, P[i], P[i+1])); return d; }
+const inPond = (p, m) => M.ponds.some(o => Math.hypot(p[0]-o.x, p[1]-o.y) < o.r + m);
+const free = (p, m) => pathDist(p) > M.pathWidth / 2 + m && !inPond(p, m);
+const nearEdge = (p, d) => Math.min(p[0], W-p[0], p[1], H-p[1]) < d;
+function circ(c, x, y, r, fill, stroke, lw) { c.beginPath(); c.arc(x, y, Math.max(0.5, r), 0, 7); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 1; c.stroke(); } }
+function ell(c, x, y, rx, ry, fill, stroke, lw, rot) { c.beginPath(); c.ellipse(x, y, Math.max(.5, rx), Math.max(.5, ry), rot || 0, 0, 7); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 1; c.stroke(); } }
+function schedule(bg) { if (bg) bgDirty = true; if (!frameQueued) { frameQueued = true; requestAnimationFrame(frame); } }
+function toast(msg, warn) { const s = $('status'); s.innerHTML = warn ? `<span class="warn">${msg}</span>` : msg; }
+
+/* ===================================================================== Zeichnen: Dekoration */
+function drawTree(c, x, y, r, R) {
+  circ(c, x, y, r, '#1c542c');
+  for (let i = 0; i < 5; i++) { const a = R() * 6.283, d = r * (0.25 + R() * 0.35); circ(c, x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.55, '#286e3a'); }
+  circ(c, x - r * 0.3, y - r * 0.3, Math.max(2, r * 0.35), '#469650');
+  circ(c, x, y, r, null, '#123e22', 2);
+}
+function drawBush(c, x, y, r, R) {
+  for (const [dx, dy] of [[-r*.5, 0], [r*.5, 0], [0, -r*.4], [0, r*.3]]) circ(c, x + dx, y + dy, r * 0.7, '#2c743c');
+  circ(c, x - r * .2, y - r * .3, r * .4, '#42914e');
+  for (let i = 0; i < 3; i++) circ(c, x + (R() * 2 - 1) * r * .6, y + (R() * 2 - 1) * r * .6, 1, '#d23246');
+}
+function drawRock(c, x, y, r, shadow) {
+  ell(c, x, y - r * .5 + 3 + r * .7, r, r * .7, shadow);
+  ell(c, x, y, r, r * .7, '#87878f', '#52525e', 2);
+  ell(c, x - r * .15, y - r * .3, r * .45, r * .28, '#b2b2be');
+}
+function drawPond(c, o, R) {
+  const w = hex(M.colors.water), {x, y, r} = o;
+  circ(c, x, y, r + 6, '#cdbe8c', '#aa9669', 2);
+  circ(c, x, y, r, rgb(w));
+  circ(c, x - 5, y - 5, r * .8, rgb(add(w, [17, 23, 22])));
+  circ(c, x - 10, y - 10, r * .45, rgb(add(w, [41, 48, 42])));
+  circ(c, x + 4, y + 6, r * .55, null, 'rgba(255,255,255,.24)'); circ(c, x + 4, y + 6, r * .8, null, 'rgba(255,255,255,.24)');
+  if (r > 25) for (const [dx, dy] of [[14, 12], [-18, 16], [20, -14]]) { ell(c, x + dx, y + dy, 7, 5, '#328c46'); circ(c, x + dx, y + dy - 1, 2, '#faaac8'); }
+  for (let k = 0; k < 9; k++) { const a = .3 + R() * 5.6, bx = x + Math.cos(a) * (r + 4), by = y + Math.sin(a) * (r + 4); c.strokeStyle = '#3c783c'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx + 1, by - 9); c.stroke(); c.strokeStyle = '#6e4b28'; c.lineWidth = 3; c.beginPath(); c.moveTo(bx + 1, by - 9); c.lineTo(bx + 1, by - 12); c.stroke(); }
+}
+function strokePaths(c, w, col) {
+  c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = col; c.lineWidth = w;
+  for (const P of M.paths) { if (P.length < 2) continue; c.beginPath(); c.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) c.lineTo(P[i][0], P[i][1]); c.stroke(); }
+}
+function unit(p, q) { const dx = q[0]-p[0], dy = q[1]-p[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }
+function drawGate(c, p, q) {
+  const [dx, dy] = unit(p, q), nx = -dy, ny = dx;
+  const g = c.createRadialGradient(p[0], p[1], 2, p[0], p[1], 48); g.addColorStop(0, 'rgba(160,70,220,.45)'); g.addColorStop(.5, 'rgba(160,70,220,.22)'); g.addColorStop(1, 'rgba(160,70,220,0)');
+  c.fillStyle = g; c.beginPath(); c.arc(p[0], p[1], 48, 0, 7); c.fill();
+  const off = M.pathWidth / 2 + 13;
+  for (const s of [-1, 1]) {
+    const cx = p[0] + nx * s * off + dx * 8, cy = p[1] + ny * s * off + dy * 8;
+    c.fillStyle = '#767684'; c.fillRect(cx - 14, cy - 12, 28, 24); c.fillStyle = '#9696a5'; c.fillRect(cx - 14, cy - 12, 28, 7);
+    c.strokeStyle = '#424250'; c.lineWidth = 2; c.strokeRect(cx - 14, cy - 12, 28, 24);
+    circ(c, cx + 7, cy + 1, 3, '#cd82ff'); circ(c, cx + 7, cy + 1, 1, '#f5d7ff');
+  }
+}
+function drawCastle(c, p, q) {
+  const [dx, dy] = unit(q, p), nx = -dy, ny = dx, off = M.pathWidth / 2 + 17;
+  for (const s of [-1, 1]) {
+    const cx = p[0] + nx * s * off - dx * 18, cy = p[1] + ny * s * off - dy * 18, x = cx - 19, y = cy - 16;
+    c.fillStyle = '#9c9caa'; c.fillRect(x, y, 38, 32); c.fillStyle = '#babac8'; c.fillRect(x, y, 38, 9);
+    c.strokeStyle = '#4c4c5c'; c.lineWidth = 2; c.strokeRect(x, y, 38, 32);
+    c.fillStyle = '#787888'; for (let k = 0; k < 4; k++) c.fillRect(x + 3 + k * 9, y + 12, 6, 5);
+    c.strokeStyle = '#5a3c1e'; c.beginPath(); c.moveTo(x + 8, y + 4); c.lineTo(x + 8, y - 13); c.stroke();
+    c.fillStyle = '#c82832'; c.beginPath(); c.moveTo(x + 9, y - 13); c.lineTo(x + 22, y - 9); c.lineTo(x + 9, y - 5); c.fill();
+  }
+}
+
+/* ===================================================================== Hintergrund (wie im Spiel) */
+function renderBG() {
+  const c = bgCv.getContext('2d'), R = rng(M.seed), g = hex(M.colors.grass), D = M.decor, pc = hex(M.colors.path);
+  for (let gx = 0; gx < W; gx += 20) for (let gy = 0; gy < H; gy += 20) { const v = Math.floor(R() * 15) - 7; c.fillStyle = rgb(add(g, [v, v, v])); c.fillRect(gx, gy, 20, 20); }
+  for (let i = 0; i < 70; i++) { const w = 60 + R() * 110, h = 40 + R() * 70, light = R() < .5; c.fillStyle = light ? rgb(add(g, [34, 34, 22]), .13) : rgb(add(g, [-30, -38, -16]), .13); ell(c, -40 + R() * (W + 40) + w / 2, -40 + R() * (H + 40) + h / 2, w / 2, h / 2, c.fillStyle); }
+  for (const o of M.ponds) drawPond(c, o, R);
+  const ta = rgb(mul(g, .55)), tb = rgb(add(g, [32, 32, 18]));
+  for (let i = 0; i < D.tufts; i++) { const p = [Math.floor(R() * W), Math.floor(R() * H)]; if (free(p, 8)) { c.strokeStyle = R() < .5 ? ta : tb; c.lineWidth = 1; for (const dx of [-2, 0, 2]) { c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(p[0] + dx, p[1] - 4 - Math.floor(R() * 4)); c.stroke(); } } }
+  const fcols = ['#f5f5f5', '#fad746', '#f078aa', '#a08cf0'];
+  for (let i = 0; i < D.flowers; i++) { const p = [Math.floor(R() * W), Math.floor(R() * H)]; if (free(p, 8)) { circ(c, p[0], p[1], 2, fcols[Math.floor(R() * 4)]); circ(c, p[0], p[1], 1, '#fadc50'); } }
+  // Wege
+  strokePaths(c, M.pathWidth + 12, rgb(mul(pc, .52)));
+  strokePaths(c, M.pathWidth + 4, rgb(mul(pc, .77)));
+  strokePaths(c, M.pathWidth - 6, rgb(pc));
+  for (const P of M.paths) for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i+1], len = Math.hypot(b[0]-a[0], b[1]-a[1]); if (len < 2) continue;
+    const nx = -(b[1]-a[1]) / len, ny = (b[0]-a[0]) / len, steps = Math.max(1, Math.floor(len / 12));
+    for (let k = 0; k < steps; k++) { const t = (k + R() * .6) / steps, px = a[0] + (b[0]-a[0]) * t, py = a[1] + (b[1]-a[1]) * t;
+      for (const s of [-1, 1]) { const off = s * (M.pathWidth / 2 + 5 + R() * 2), p = [px + nx * off, py + ny * off]; if (pathDist(p) > M.pathWidth / 2 + 3) { const rr = 2 + Math.floor(R() * 3); circ(c, p[0], p[1], rr, '#969288', '#605c56', 1); } } }
+  }
+  const peb = [rgb(mul(pc, .86)), rgb(add(pc, [20, 20, 18])), rgb(mul(pc, .75))];
+  for (let n = 0; n < 160 && M.paths.length; n++) { const P = M.paths[Math.floor(R() * M.paths.length)]; if (P.length < 2) continue; const i = Math.floor(R() * (P.length - 1)), a = P[i], b = P[i+1], len = Math.hypot(b[0]-a[0], b[1]-a[1]); if (len < 2) continue; const t = R(), nx = -(b[1]-a[1]) / len, ny = (b[0]-a[0]) / len, off = (R() * 26 - 13); circ(c, a[0] + (b[0]-a[0]) * t + nx * off, a[1] + (b[1]-a[1]) * t + ny * off, 1 + Math.floor(R() * 2), peb[Math.floor(R() * 3)]); }
+  // Felsen, Büsche, Bäume
+  const shadow = rgb(mul(g, .76));
+  for (let i = 0; i < D.rocks; i++) { const p = [10 + Math.floor(R() * (W - 20)), 60 + Math.floor(R() * (H - 70))]; const r = 4 + Math.floor(R() * 5); if (free(p, 18)) drawRock(c, p[0], p[1], r, shadow); }
+  for (let i = 0; i < D.bushes; i++) { const p = [10 + Math.floor(R() * (W - 20)), 60 + Math.floor(R() * (H - 70))]; const r = 8 + Math.floor(R() * 4); if (free(p, 24) && nearEdge(p, 150)) drawBush(c, p[0], p[1], r, R); }
+  const trees = []; let tries = 0;
+  while (trees.length < D.trees && tries < 800) { tries++; const p = [8 + Math.floor(R() * (W - 16)), 70 + Math.floor(R() * (H - 74))]; if (!nearEdge(p, 130)) continue; if (!free(p, 36) || trees.some(t => Math.hypot(p[0]-t[0], p[1]-t[1]) < 34)) continue; trees.push([p[0], p[1], 14 + Math.floor(R() * 7)]); }
+  c.fillStyle = 'rgba(0,0,0,.22)'; for (const t of trees) { c.beginPath(); c.arc(t[0] + 5, t[1] + 7, t[2], 0, 7); c.fill(); }
+  for (const t of trees.sort((a, b) => a[1] - b[1])) drawTree(c, t[0], t[1], t[2], R);
+  // eigene Objekte
+  M.objects.slice().sort((a, b) => a.y - b.y).forEach(o => drawObject(c, o, R));
+  // Portale und Burgen
+  const ends = new Set();
+  for (const P of M.paths) { if (P.length < 2) continue; drawGate(c, P[0], P[1]); const e = Math.round(P[P.length-1][0]) + ',' + Math.round(P[P.length-1][1]); if (!ends.has(e)) { ends.add(e); drawCastle(c, P[P.length-1], P[P.length-2]); } }
+  bgDirty = false;
+}
+function drawObject(c, o, R) {
+  if (o.type === 'tree') drawTree(c, o.x, o.y, o.r, R);
+  else if (o.type === 'bush') drawBush(c, o.x, o.y, o.r, R);
+  else if (o.type === 'rock') drawRock(c, o.x, o.y, o.r, rgb(mul(hex(M.colors.grass), .76)));
+  else { const im = imgCache[o.img]; if (im && im.complete && im.naturalWidth) { c.save(); c.translate(o.x, o.y); c.rotate((o.rot || 0) * Math.PI / 180); c.drawImage(im, -o.w / 2, -o.h / 2, o.w, o.h); c.restore(); } else { c.strokeStyle = '#f66'; c.strokeRect(o.x - o.w / 2, o.y - o.h / 2, o.w, o.h); } }
+}
+function objRadius(o) { return o.type === 'image' ? Math.max(o.w, o.h) * .4 : o.r * (o.type === 'rock' ? .9 : .8); }
+
+/* ===================================================================== Überlagerung (nur im Editor) */
+function drawOverlay() {
+  if ($('showGrid').checked || ($('snap').checked && tool === 'path')) { const g = +$('gridSize').value || 25; ctx.strokeStyle = 'rgba(255,255,255,.13)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = g; x < W; x += g) { ctx.moveTo(x + .5, 0); ctx.lineTo(x + .5, H); } for (let y = g; y < H; y += g) { ctx.moveTo(0, y + .5); ctx.lineTo(W, y + .5); } ctx.stroke(); }
+  if ($('showUI').checked) {
+    ctx.fillStyle = 'rgba(20,24,40,.35)'; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
+    for (const [x, y, w, h, t] of [[0, 0, W, 45, 'Anzeige oben'], [W / 2 - 198, H - 86, 396, 82, 'Turmleiste'], [W - 208, H - 62, 196, 52, 'Wellen-Knopf']]) { ctx.fillRect(x, y, w, h); ctx.strokeRect(x + .5, y + .5, w, h); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillText(t, x + w / 2, y + h / 2 + 4); ctx.fillStyle = 'rgba(20,24,40,.35)'; }
+    ctx.setLineDash([]); ctx.textAlign = 'start';
+  }
+  // Pfade: Mittellinie, Nummern, Punkte
+  M.paths.forEach((P, pi) => {
+    if (!P.length) return; const act = pi === ap;
+    if (P.length > 1) { ctx.setLineDash([8, 6]); ctx.strokeStyle = act ? '#ffe36a' : 'rgba(255,255,255,.55)'; ctx.lineWidth = act ? 2.5 : 1.5; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < P.length; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.stroke(); ctx.setLineDash([]); }
+    P.forEach((p, i) => { const isSel = sel && sel.kind === 'pt' && sel.p === pi && sel.i === i; const first = i === 0, last = i === P.length - 1 && P.length > 1;
+      circ(ctx, p[0], p[1], first || last ? 9 : 6, first ? '#4fc86b' : last ? '#e65a5a' : (act ? '#ffe36a' : '#fff'), isSel ? '#fff' : '#111', isSel ? 3 : 1.5);
+      if (first || last) { ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.fillText(first ? (pi + 1) : '⚑', p[0], p[1] + 4); ctx.textAlign = 'start'; } });
+  });
+  // Auswahl
+  if (sel && sel.kind === 'pond') { const o = M.ponds[sel.i]; if (o) { circ(ctx, o.x, o.y, o.r + 8, null, '#ffe36a', 2); } }
+  if (sel && sel.kind === 'obj') { const o = M.objects[sel.i]; if (o) { ctx.save(); ctx.translate(o.x, o.y); ctx.strokeStyle = '#ffe36a'; ctx.lineWidth = 2; ctx.setLineDash([5, 3]); if (o.type === 'image') { ctx.rotate((o.rot || 0) * Math.PI / 180); ctx.strokeRect(-o.w / 2 - 3, -o.h / 2 - 3, o.w + 6, o.h + 6); } else { ctx.beginPath(); ctx.arc(0, 0, o.r + 4, 0, 7); ctx.stroke(); } ctx.restore(); ctx.setLineDash([]); } }
+  // Sperrbereiche blockierender Objekte
+  for (const o of M.objects) if (o.block) circ(ctx, o.x, o.y, objRadius(o), 'rgba(255,60,60,.15)', 'rgba(255,90,90,.7)', 1);
+  // Vorschau beim Platzieren
+  if (hover && tool === 'object') { ctx.globalAlpha = .6; const t = newObject(palSel, hover[0], hover[1]); drawObject(ctx, t, rng(3)); ctx.globalAlpha = 1; }
+  if (hover && tool === 'pond') circ(ctx, hover[0], hover[1], 40, 'rgba(80,140,230,.3)', '#8cf', 1);
+  if (hover && tool === 'path') { const sp = snapP(hover); circ(ctx, sp[0], sp[1], 5, 'rgba(255,227,106,.8)'); }
+}
+function frame() {
+  frameQueued = false;
+  if (bgDirty) renderBG();
+  ctx.clearRect(0, 0, W, H); ctx.drawImage(bgCv, 0, 0); drawOverlay();
+}
+
+/* ===================================================================== Objekte & Bilder */
+function newObject(kind, x, y) {
+  if (kind === 'tree') return {type: 'tree', x, y, r: 18, rot: 0, block: false};
+  if (kind === 'rock') return {type: 'rock', x, y, r: 10, rot: 0, block: false};
+  if (kind === 'bush') return {type: 'bush', x, y, r: 10, rot: 0, block: false};
+  const im = imgCache[kind], nw = im && im.naturalWidth || 64, nh = im && im.naturalHeight || 64, s = Math.min(1, 96 / Math.max(nw, nh));
+  return {type: 'image', img: kind, x, y, w: Math.max(8, Math.round(nw * s)), h: Math.max(8, Math.round(nh * s)), rot: 0, block: false};
+}
+function loadImage(id, dataUrl) { const im = new Image(); im.onload = () => { buildPalette(); schedule(true); updateProps(); }; im.src = dataUrl; imgCache[id] = im; }
+function nextImgId() { let n = 1; while (M.images['img' + n]) n++; return 'img' + n; }
+function addImageFile(file) {
+  const fr = new FileReader();
+  fr.onload = () => { const im = new Image(); im.onload = () => {
+      const s = Math.min(1, 256 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      const id = nextImgId(); M.images[id] = c.toDataURL('image/png'); loadImage(id, M.images[id]); palSel = id; setTool('object'); save();
+    }; im.onerror = () => toast('Dieses Bild konnte nicht gelesen werden.', true); im.src = fr.result; };
+  fr.readAsDataURL(file);
+}
+function buildPalette() {
+  const pal = $('palette'); pal.innerHTML = '';
+  const mk = (id, label, content, removable) => { const d = document.createElement('div'); d.className = 'pal' + (palSel === id ? ' sel' : ''); d.title = label; d.appendChild(content); const s = document.createElement('small'); s.textContent = label; d.appendChild(s);
+    if (removable) { const x = document.createElement('div'); x.className = 'x'; x.textContent = '×'; x.title = 'Bild entfernen'; x.onclick = e => { e.stopPropagation(); if (M.objects.some(o => o.img === id)) { toast('Dieses Bild wird noch von Objekten benutzt – lösche zuerst die Objekte.', true); return; } delete M.images[id]; delete imgCache[id]; if (palSel === id) palSel = 'tree'; buildPalette(); save(); }; d.appendChild(x); }
+    d.onclick = () => { palSel = id; setTool('object'); buildPalette(); }; pal.appendChild(d); };
+  for (const [id, label] of [['tree', 'Baum'], ['rock', 'Fels'], ['bush', 'Busch']]) {
+    const c = document.createElement('canvas'); c.width = c.height = 56; const x = c.getContext('2d'); const R = rng(5);
+    if (id === 'tree') drawTree(x, 28, 28, 20, R); else if (id === 'rock') drawRock(x, 28, 28, 18, 'rgba(0,0,0,.3)'); else drawBush(x, 28, 28, 18, R);
+    mk(id, label, c, false);
+  }
+  for (const id of Object.keys(M.images)) { const im = document.createElement('img'); im.src = M.images[id]; mk(id, id, im, true); }
+}
+
+/* ===================================================================== Eigenschaften */
+function updateProps() {
+  const box = $('props'); box.innerHTML = '';
+  const slider = (label, val, min, max, fn, unit) => { const l = document.createElement('label'); l.textContent = label + ': ' + Math.round(val) + (unit || ''); const r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.value = val; r.oninput = () => { fn(+r.value); l.textContent = label + ': ' + Math.round(+r.value) + (unit || ''); schedule(true); save(); }; box.appendChild(l); box.appendChild(r); };
+  const del = fn => { const b = document.createElement('button'); b.textContent = 'Löschen (Entf)'; b.className = 'danger'; b.style.marginTop = '10px'; b.onclick = fn; box.appendChild(b); };
+  if (!sel) { box.innerHTML = '<p class="hint" style="margin:0">Nichts ausgewählt. Mit „Auswählen“ ein Objekt, einen Teich oder einen Wegpunkt anklicken.</p>'; return; }
+  if (sel.kind === 'pond') { const o = M.ponds[sel.i]; if (!o) { sel = null; return updateProps(); } box.insertAdjacentHTML('beforeend', '<p style="margin:0"><b>Teich</b> (hier kann nicht gebaut werden)</p>'); slider('Radius', o.r, 15, 140, v => o.r = v, ' px'); del(deleteSel); }
+  else if (sel.kind === 'pt') { const P = M.paths[sel.p]; if (!P || !P[sel.i]) { sel = null; return updateProps(); } const pt = P[sel.i]; box.insertAdjacentHTML('beforeend', `<p style="margin:0"><b>Wegpunkt</b> ${sel.i + 1} von Pfad ${sel.p + 1}<br><span class="hint">x ${Math.round(pt[0])}, y ${Math.round(pt[1])}${sel.i === 0 ? ' – Start (Portal)' : sel.i === P.length - 1 ? ' – Ziel (Burg)' : ''}</span></p>`); del(deleteSel); }
+  else { const o = M.objects[sel.i]; if (!o) { sel = null; return updateProps(); }
+    box.insertAdjacentHTML('beforeend', `<p style="margin:0"><b>${{tree: 'Baum', rock: 'Fels', bush: 'Busch', image: 'Bild ' + (o.img || '')}[o.type]}</b></p>`);
+    if (o.type === 'image') { const asp = o.w / o.h; slider('Breite', o.w, 8, 400, v => { o.w = v; o.h = Math.max(4, v / asp); }, ' px'); slider('Drehung', o.rot || 0, -180, 180, v => o.rot = v, '°'); }
+    else slider('Größe', o.r, 4, 60, v => o.r = v, ' px');
+    const l = document.createElement('label'); l.style.cssText = 'display:flex;gap:6px;align-items:center;color:var(--text)'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!o.block; cb.onchange = () => { o.block = cb.checked; schedule(); save(); }; l.appendChild(cb); l.appendChild(document.createTextNode('blockiert das Bauen')); box.appendChild(l);
+    const row = document.createElement('div'); row.className = 'row'; row.style.marginTop = '10px'; const dup = document.createElement('button'); dup.textContent = 'Duplizieren'; dup.onclick = () => { const c = JSON.parse(JSON.stringify(o)); c.x += 20; c.y += 20; M.objects.push(c); sel = {kind: 'obj', i: M.objects.length - 1}; schedule(true); updateProps(); save(); }; row.appendChild(dup); const d2 = document.createElement('button'); d2.textContent = 'Löschen'; d2.className = 'danger'; d2.onclick = deleteSel; row.appendChild(d2); box.appendChild(row); }
+}
+function deleteSel() {
+  if (!sel) return;
+  if (sel.kind === 'pond') M.ponds.splice(sel.i, 1);
+  else if (sel.kind === 'obj') M.objects.splice(sel.i, 1);
+  else if (sel.kind === 'pt') { const P = M.paths[sel.p]; P.splice(sel.i, 1); }
+  sel = null; schedule(true); updateProps(); refreshPaths(); save();
+}
+
+/* ===================================================================== Pfade (linke Leiste) */
+function refreshPaths() {
+  const ch = $('pathChips'); ch.innerHTML = '';
+  if (ap >= M.paths.length) ap = Math.max(0, M.paths.length - 1);
+  M.paths.forEach((P, i) => { const b = document.createElement('button'); b.className = 'chip' + (i === ap ? ' on' : ''); b.textContent = `Eingang ${i + 1} (${P.length})`; b.onclick = () => { ap = i; refreshPaths(); schedule(); }; ch.appendChild(b); });
+  if (!M.paths.length) ch.innerHTML = '<span class="hint">Noch kein Pfad – klicke mit dem Pfad-Werkzeug auf die Karte.</span>';
+  validate();
+}
+function validate() {
+  const bad = M.paths.findIndex(P => P.length < 2);
+  if (!M.paths.length) toast('Warnung: Die Karte braucht mindestens einen Pfad mit 2 Punkten.', true);
+  else if (bad >= 0) toast(`Warnung: Eingang ${bad + 1} hat weniger als 2 Punkte und wird im Spiel ignoriert.`, true);
+  else toast(`<b>${M.name}</b> – ${M.paths.length} Eingang/Eingänge, ${M.ponds.length} Teich(e), ${M.objects.length} Objekt(e).`);
+}
+
+/* ===================================================================== Mausbedienung */
+const HINTS = {select: 'Klicke ein Objekt, einen Teich oder einen Wegpunkt an und ziehe es. Entf löscht.',
+  path: 'Klick: Wegpunkt am Ende des gewählten Pfads setzen (auf einer Linie: Punkt einfügen). Punkte ziehen, Rechtsklick löscht. „Am Gitter einrasten“ (G) macht die Wege gerade.',
+  pond: 'Klicken und ziehen: Teich aufziehen. Der Radius lässt sich rechts noch ändern.',
+  object: 'Objekt rechts wählen, dann auf die Karte klicken. Danach mit „Auswählen“ verschieben.'};
+function setTool(t) { tool = t; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t)); $('toolHint').textContent = HINTS[t]; cv.style.cursor = t === 'select' ? 'default' : 'crosshair'; schedule(); }
+function snapP(p) { if (!$('snap').checked) return p; const g = +$('gridSize').value || 25; return [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g]; }
+function pos(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+function hitPoint(p, only) { for (let pi = M.paths.length - 1; pi >= 0; pi--) { if (only != null && pi !== only) continue; const P = M.paths[pi]; for (let i = P.length - 1; i >= 0; i--) if (Math.hypot(p[0] - P[i][0], p[1] - P[i][1]) < 11) return {kind: 'pt', p: pi, i}; } return null; }
+function hitObject(p) { for (let i = M.objects.length - 1; i >= 0; i--) { const o = M.objects[i]; if (o.type === 'image') { const a = -(o.rot || 0) * Math.PI / 180, dx = p[0] - o.x, dy = p[1] - o.y, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= o.w / 2 && Math.abs(ly) <= o.h / 2) return {kind: 'obj', i}; } else if (Math.hypot(p[0] - o.x, p[1] - o.y) <= o.r) return {kind: 'obj', i}; } return null; }
+function hitPond(p) { for (let i = M.ponds.length - 1; i >= 0; i--) if (Math.hypot(p[0] - M.ponds[i].x, p[1] - M.ponds[i].y) <= M.ponds[i].r) return {kind: 'pond', i}; return null; }
+function pick(p) { return hitPoint(p) || hitObject(p) || hitPond(p); }
+
+cv.addEventListener('contextmenu', e => { e.preventDefault(); const p = pos(e), h = hitPoint(p); if (h) { sel = h; deleteSel(); } });
+cv.addEventListener('pointerdown', e => {
+  if (e.button === 2) return; cv.setPointerCapture(e.pointerId);
+  const p = pos(e);
+  if (tool === 'select') { sel = pick(p); if (sel) { startDrag(sel, p); if (sel.kind === 'pt') ap = sel.p; refreshPaths(); } updateProps(); schedule(); return; }
+  if (tool === 'path') {
+    const h = hitPoint(p); if (h) { sel = h; ap = h.p; startDrag(h, p); refreshPaths(); updateProps(); schedule(); return; }
+    if (!M.paths.length) { M.paths.push([]); ap = 0; }
+    const P = M.paths[ap]; const sp = snapP(p), q = [Math.round(clamp(sp[0], 0, W)), Math.round(clamp(sp[1], 0, H))];
+    let at = -1, best = 9; for (let i = 0; i < P.length - 1; i++) { const d = dseg(q, P[i], P[i+1]); if (d < best) { best = d; at = i + 1; } }
+    if (at >= 0) P.splice(at, 0, q); else P.push(q);
+    sel = {kind: 'pt', p: ap, i: at >= 0 ? at : P.length - 1}; startDrag(sel, p); refreshPaths(); updateProps(); schedule(true); save(); return;
+  }
+  if (tool === 'pond') { M.ponds.push({x: Math.round(p[0]), y: Math.round(p[1]), r: 40}); sel = {kind: 'pond', i: M.ponds.length - 1}; drag = {mode: 'pondsize', i: sel.i, x0: p[0], y0: p[1], moved: false}; updateProps(); schedule(true); return; }
+  if (tool === 'object') { M.objects.push(newObject(palSel, Math.round(p[0]), Math.round(p[1]))); sel = {kind: 'obj', i: M.objects.length - 1}; startDrag(sel, p); updateProps(); schedule(true); save(); }
+});
+function startDrag(s, p) {
+  if (s.kind === 'pt') { const pt = M.paths[s.p][s.i]; drag = {mode: 'move', dx: pt[0] - p[0], dy: pt[1] - p[1], moved: false}; }
+  else { const o = s.kind === 'pond' ? M.ponds[s.i] : M.objects[s.i]; drag = {mode: 'move', dx: o.x - p[0], dy: o.y - p[1], moved: false}; }
+}
+cv.addEventListener('pointermove', e => {
+  const p = pos(e); hover = p;
+  if (drag && sel) {
+    if (drag.mode === 'pondsize') { const o = M.ponds[drag.i]; const d = Math.hypot(p[0] - drag.x0, p[1] - drag.y0); if (d > 6) { o.r = Math.round(clamp(d, 15, 140)); drag.moved = true; updateProps(); } }
+    else {
+      let tx = p[0] + drag.dx, ty = p[1] + drag.dy;
+      if (sel.kind === 'pt') [tx, ty] = snapP([tx, ty]);               // Wegpunkte rasten am Gitter ein
+      const x = Math.round(clamp(tx, -40, W + 40)), y = Math.round(clamp(ty, -40, H + 40)); drag.moved = true;
+      if (sel.kind === 'pt') { const pt = M.paths[sel.p][sel.i]; pt[0] = x; pt[1] = y; }
+      else { const o = sel.kind === 'pond' ? M.ponds[sel.i] : M.objects[sel.i]; o.x = x; o.y = y; }
+    }
+    schedule(true);
+  } else schedule();
+});
+cv.addEventListener('pointerup', () => { if (drag) { drag = null; save(); updateProps(); } });
+cv.addEventListener('pointerleave', () => { hover = null; schedule(); });
+window.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox') return;
+  const k = e.key.toLowerCase();
+  if (k === 'delete' || k === 'backspace') { deleteSel(); e.preventDefault(); }
+  else if (k === 'g') { $('snap').checked = !$('snap').checked; schedule(); }
+  else if (k === 'v') setTool('select'); else if (k === 'p') setTool('path'); else if (k === 't') setTool('pond'); else if (k === 'o') setTool('object');
+  else if (k === 'escape') { sel = null; updateProps(); schedule(); }
+});
+
+/* ===================================================================== Eingabefelder links */
+document.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+function bindInputs() {
+  $('mapName').value = M.name; $('mapGold').value = M.gold; $('mapLives').value = M.lives;
+  $('pathWidth').value = M.pathWidth; $('pathWidthVal').textContent = M.pathWidth;
+  $('colGrass').value = M.colors.grass; $('colPath').value = M.colors.path; $('colWater').value = M.colors.water;
+  for (const k of ['Trees', 'Rocks', 'Bushes', 'Flowers', 'Tufts']) { $('d' + k).value = M.decor[k.toLowerCase()]; $('d' + k + 'V').textContent = M.decor[k.toLowerCase()]; }
+  $('seed').value = M.seed;
+}
+$('mapName').oninput = e => { M.name = e.target.value.slice(0, 24); validate(); save(); };
+$('mapGold').onchange = e => { M.gold = clamp(+e.target.value || 250, 50, 5000); e.target.value = M.gold; save(); };
+$('mapLives').onchange = e => { M.lives = clamp(+e.target.value || 15, 1, 200); e.target.value = M.lives; save(); };
+$('pathWidth').oninput = e => { M.pathWidth = +e.target.value; $('pathWidthVal').textContent = M.pathWidth; schedule(true); save(); };
+for (const [id, key] of [['colGrass', 'grass'], ['colPath', 'path'], ['colWater', 'water']]) $(id).oninput = e => { M.colors[key] = e.target.value; schedule(true); save(); };
+$('btnColorReset').onclick = () => { M.colors = {...DEF_COLORS}; bindInputs(); schedule(true); save(); };
+for (const k of ['Trees', 'Rocks', 'Bushes', 'Flowers', 'Tufts']) $('d' + k).oninput = e => { M.decor[k.toLowerCase()] = +e.target.value; $('d' + k + 'V').textContent = e.target.value; schedule(true); save(); };
+$('seed').onchange = e => { M.seed = clamp(Math.floor(+e.target.value || 0), 0, 99999); e.target.value = M.seed; schedule(true); save(); };
+$('btnSeed').onclick = () => { M.seed = Math.floor(Math.random() * 100000); $('seed').value = M.seed; schedule(true); save(); };
+$('btnNewPath').onclick = () => { M.paths.push([]); ap = M.paths.length - 1; setTool('path'); refreshPaths(); toast('Neuer Eingang: Klicke auf die Karte, um den Weg zu zeichnen (Start zuerst).'); };
+$('btnRevPath').onclick = () => { if (M.paths[ap]) { M.paths[ap].reverse(); schedule(true); save(); } };
+$('btnDelPath').onclick = () => { if (M.paths[ap] && confirm('Diesen Pfad wirklich löschen?')) { M.paths.splice(ap, 1); sel = null; refreshPaths(); updateProps(); schedule(true); save(); } };
+$('btnUpload').onclick = () => $('fileImg').click();
+$('fileImg').onchange = e => { for (const f of e.target.files) addImageFile(f); e.target.value = ''; };
+$('showUI').onchange = () => schedule(); $('showGrid').onchange = () => schedule(); $('snap').onchange = () => schedule(); $('gridSize').onchange = () => schedule();
+$('examples').onchange = e => { const v = e.target.value; e.target.value = ''; if (!v) return; if (!confirm('Die aktuelle Karte wird ersetzt. Fortfahren?')) return; loadMap(v === 'forest' ? forestMap() : v === 'twin' ? twinMap() : emptyMap()); };
+
+/* ===================================================================== Laden / Speichern / Export */
+function loadMap(m) {
+  M = m; sel = null; ap = 0; palSel = 'tree';
+  for (const k of Object.keys(imgCache)) delete imgCache[k];
+  for (const id of Object.keys(M.images)) loadImage(id, M.images[id]);
+  bindInputs(); buildPalette(); refreshPaths(); updateProps(); schedule(true); save();
+}
+function exportData() {
+  const used = new Set(M.objects.filter(o => o.type === 'image').map(o => o.img)), images = {};
+  for (const id of used) if (M.images[id]) images[id] = M.images[id];
+  return {format: 'towerdefence-map', version: 1, name: M.name || 'Karte', width: W, height: H, path_width: M.pathWidth,
+    paths: M.paths.filter(P => P.length >= 2).map(P => P.map(p => [Math.round(p[0]), Math.round(p[1])])),
+    colors: {...M.colors}, decor: {...M.decor}, seed: M.seed, gold: M.gold, lives: M.lives,
+    ponds: M.ponds.map(o => ({x: Math.round(o.x), y: Math.round(o.y), r: Math.round(o.r)})),
+    objects: M.objects.map(o => o.type === 'image' ? {type: 'image', img: o.img, x: Math.round(o.x), y: Math.round(o.y), w: Math.round(o.w), h: Math.round(o.h), rot: Math.round(o.rot || 0), block: !!o.block}
+                                                  : {type: o.type, x: Math.round(o.x), y: Math.round(o.y), r: Math.round(o.r), block: !!o.block}),
+    images};
+}
+function importData(d) {
+  const m = baseMap();
+  if (!d || !Array.isArray(d.paths)) throw new Error('Keine gültige Karten-Datei (paths fehlt).');
+  m.name = String(d.name || 'Importierte Karte').slice(0, 24); m.pathWidth = clamp(+d.path_width || 40, 24, 70);
+  m.paths = d.paths.map(P => P.map(p => [+p[0], +p[1]]));
+  Object.assign(m.colors, d.colors || {}); Object.assign(m.decor, d.decor || {});
+  m.seed = +d.seed || 0; m.gold = +d.gold || 250; m.lives = +d.lives || 15;
+  m.ponds = (d.ponds || []).map(o => ({x: +o.x, y: +o.y, r: +o.r || 40}));
+  m.objects = (d.objects || []).map(o => o.type === 'image' ? {type: 'image', img: String(o.img), x: +o.x, y: +o.y, w: +o.w || 64, h: +o.h || 64, rot: +o.rot || 0, block: !!o.block} : {type: o.type, x: +o.x, y: +o.y, r: +o.r || 14, rot: 0, block: !!o.block});
+  m.images = d.images || {};
+  return m;
+}
+$('btnExport').onclick = () => {
+  if (!M.paths.some(P => P.length >= 2)) { toast('Export nicht möglich: Zeichne zuerst mindestens einen Pfad mit 2 Punkten.', true); return; }
+  const blob = new Blob([JSON.stringify(exportData())], {type: 'application/json'}), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = ((M.name || 'karte').toLowerCase().replace(/[^a-z0-9äöüß]+/gi, '_').replace(/^_+|_+$/g, '') || 'karte') + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(`<b>${a.download}</b> exportiert. Lege sie jetzt in den Ordner <b>maps</b> (neben TD.py) – Schritt-für-Schritt-Anleitung links unten im Editor.`);
+};
+$('btnImport').onclick = () => $('fileImport').click();
+$('fileImport').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const fr = new FileReader(); fr.onload = () => { try { loadMap(importData(JSON.parse(fr.result))); } catch (err) { toast('Import fehlgeschlagen: ' + err.message, true); } }; fr.readAsText(f); };
+let saveTimer = 0;
+function save() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem('td-map-editor', JSON.stringify(M)); } catch (e) { /* Speicher voll oder nicht erlaubt */ } }, 400); validate(); }
+window.addEventListener('beforeunload', () => { try { localStorage.setItem('td-map-editor', JSON.stringify(M)); } catch (e) {} });
+
+/* ===================================================================== Start */
+(function init() {
+  let start = forestMap();
+  try { const s = localStorage.getItem('td-map-editor'); if (s) { const m = JSON.parse(s); if (m && Array.isArray(m.paths) && m.colors && m.decor) start = m; } } catch (e) {}
+  setTool('select'); loadMap(start);
+})();
+</script>
+</body>
+</html>
